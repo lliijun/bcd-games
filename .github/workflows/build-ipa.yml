@@ -6,6 +6,8 @@ name: Build Madeira IPA (unsigned)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [bcd-zh-hans-1009]
   # Paused while builds run on the owner's Mac (2026-10-13). To build on push
   # to main again, uncomment the three lines below.
   # push:
