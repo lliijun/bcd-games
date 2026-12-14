@@ -1036,7 +1036,7 @@ struct BCDSettingsToggleRow: View {
 
     var body: some View {
         Button { flip() } label: {
-            BCDSettingsRowLabel(title: title, note: note, enabled: enabled) { BCDSettingsSwitchMark(isOn: isOn) }
+            BCDSettingsRowLabel(title: BCDLanguageStrings.title(id, title), note: BCDLanguageStrings.note(id, note), enabled: enabled) { BCDSettingsSwitchMark(isOn: isOn) }
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
@@ -1091,7 +1091,7 @@ struct BCDSettingsValueRow: View {
                 }
             }
         } label: {
-            BCDSettingsRowLabel(title: title, note: note, enabled: enabled) {
+            BCDSettingsRowLabel(title: BCDLanguageStrings.title(id, title), note: BCDLanguageStrings.note(id, note), enabled: enabled) {
                 if showsMenuButton {
                     HStack(spacing: 6) {
                         Text(shown).font(BCDStyle.label(layout == .pad ? 15 : 14))
@@ -1151,7 +1151,7 @@ struct BCDSettingsActionRow: View {
 
     var body: some View {
         Button { run() } label: {
-            BCDSettingsRowLabel(title: title, note: note, enabled: enabled,
+            BCDSettingsRowLabel(title: BCDLanguageStrings.title(id, title), note: BCDLanguageStrings.note(id, note), enabled: enabled,
                                 titleColor: destructive ? BCDStyle.alert : BCDStyle.text) {
                 HStack(spacing: 8) {
                     if let detail {

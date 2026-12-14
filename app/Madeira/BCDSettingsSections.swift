@@ -21,6 +21,13 @@ import UniformTypeIdentifiers
 private func gigabytes(_ megabytes: Int) -> String { String(format: "%g GB", Double(megabytes) / 1024) }
 private func memoryText(_ bytes: Int64) -> String { ByteCountFormatter.string(fromByteCount: bytes, countStyle: .memory) }
 
+/// The words of the Controls rows (Pointer, Mouse, Controllers, Keyboard and mouse mode): Simplified Chinese when the
+/// language in force says so (the person's choice in Settings › Appearance › Language, or the system's own language
+/// when it follows it), the English words otherwise. One choice for the whole app; only the text drawn changes.
+private func zh(_ english: String, _ simplified: String) -> String {
+    BCDLanguageStore.shared.effective == .simplifiedChinese ? simplified : english
+}
+
 /// Graphics' frame caps, Controls' opacity and speed steps (frames a second, fractions, multiples).
 private let frameCaps = [20, 24, 25, 30, 40, 60]   // round 707 (A2 F12, 140WHX): 20 and 25, which frame generation doubles to 40 and 50
 private let opacitySteps = [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
@@ -486,9 +493,9 @@ enum BCDPointerMode: String, CaseIterable {
     case absolute, touch, relative
     var title: String {
         switch self {
-        case .absolute: return "Trackpad"
-        case .touch: return "Touch"
-        case .relative: return "Mouse-look"
+        case .absolute: return zh("Trackpad", "触控板")
+        case .touch: return zh("Touch", "触摸")
+        case .relative: return zh("Mouse-look", "鼠标视角")
         }
     }
 }
@@ -581,6 +588,12 @@ extension BCDControlsBackend {
 }
 
 struct BCDControlsSettings<Backend: BCDControlsBackend>: View {
+    @ObservedObject private var language = BCDLanguageStore.shared
+    /// The words of these rows in the language in force (the person's choice in Settings ›
+    /// Appearance › Language, or the system's own language when it follows it).
+    private func zh(_ english: String, _ simplified: String) -> String {
+        language.effective == .simplifiedChinese ? simplified : english
+    }
     @ObservedObject var backend: Backend
     @EnvironmentObject private var model: BCDSettingsModel
     @State private var editing = false
@@ -625,79 +638,91 @@ struct BCDControlsSettings<Backend: BCDControlsBackend>: View {
                                      note: "Move, resize and map the controls. Turn the device on its side to edit.",
                                      symbol: "slider.horizontal.below.rectangle") { openEditor() }
             }
-            BCDSettingsGroup(title: "Pointer", footer: pointerNote) {
-                BCDSettingsValueRow(id: id("pointer"), title: "How touch moves the pointer",
+            BCDSettingsGroup(title: zh("Pointer", "指针"), footer: pointerNote) {
+                BCDSettingsValueRow(id: id("pointer"), title: zh("How touch moves the pointer", "触控如何移动指针"),
                                     choices: BCDPointerMode.allCases.map { BCDSettingsChoice(value: $0.rawValue, label: $0.title) },
                                     value: backend.pointer.rawValue) { backend.setPointer(BCDPointerMode(rawValue: $0) ?? .absolute) }
-                speedRow("touch-speed", "Touch speed", backend.touchSpeed) { backend.setTouchSpeed($0) }
-                BCDSettingsToggleRow(id: id("trackpad-accel"), title: "Trackpad acceleration",
-                                     note: "Faster finger swipes move farther, including on the Duo lower touchpad.",
+                speedRow("touch-speed", zh("Touch speed", "触控速度"), backend.touchSpeed) { backend.setTouchSpeed($0) }
+                BCDSettingsToggleRow(id: id("trackpad-accel"), title: zh("Trackpad acceleration", "触控板加速度"),
+                                     note: zh("Faster finger swipes move farther, including on the Duo lower touchpad.",
+                                              "手指滑动得越快，移得越远，Duo 下方的触控板同样如此。"),
                                      isOn: backend.trackpadAcceleration) { backend.setTrackpadAcceleration($0) }
-                speedRow("look-speed", "Mouse-look speed", backend.lookSpeed) { backend.setLookSpeed($0) }
-                BCDSettingsToggleRow(id: id("look-accel"), title: "Mouse-look acceleration",
-                                     note: "Faster finger swipes turn the camera farther.",
+                speedRow("look-speed", zh("Mouse-look speed", "鼠标视角速度"), backend.lookSpeed) { backend.setLookSpeed($0) }
+                BCDSettingsToggleRow(id: id("look-accel"), title: zh("Mouse-look acceleration", "鼠标视角加速度"),
+                                     note: zh("Faster finger swipes turn the camera farther.", "手指滑动得越快，视角转得越远。"),
                                      isOn: backend.lookAcceleration) { backend.setLookAcceleration($0) }
-                BCDSettingsValueRow(id: id("rel-cursor"), title: "Mouse-look cursor",
-                                    note: "Off hides the cursor in Mouse-look (default). Auto shows the cursor in menus or when a game uses the default arrow. Always keeps a cursor visible.",
+                BCDSettingsValueRow(id: id("rel-cursor"), title: zh("Mouse-look cursor", "鼠标视角光标"),
+                                    note: zh("Off hides the cursor in Mouse-look (default). Auto shows the cursor in menus or when a game uses the default arrow. Always keeps a cursor visible.",
+                                             "关闭：鼠标视角下隐藏光标（默认）。自动：在菜单里或游戏使用默认箭头时显示光标。始终：一直显示光标。"),
                                     choices: [
-                                        BCDSettingsChoice(value: "off", label: "Off"),
-                                        BCDSettingsChoice(value: "auto", label: "Auto"),
-                                        BCDSettingsChoice(value: "always", label: "Always"),
+                                        BCDSettingsChoice(value: "off", label: zh("Off", "关闭")),
+                                        BCDSettingsChoice(value: "auto", label: zh("Auto", "自动")),
+                                        BCDSettingsChoice(value: "always", label: zh("Always", "始终")),
                                     ],
                                     value: backend.relativeCursor) { backend.setRelativeCursor($0) }
-                BCDSettingsToggleRow(id: id("look-no-scroll"), title: "Disable two-finger scroll in Mouse-look",
-                                     note: "Prevents accidental scroll-wheel switching when a second finger touches the screen while aiming.",
+                BCDSettingsToggleRow(id: id("look-no-scroll"), title: zh("Disable two-finger scroll in Mouse-look", "鼠标视角下禁用双指滚动"),
+                                     note: zh("Prevents accidental scroll-wheel switching when a second finger touches the screen while aiming.",
+                                              "瞄准时第二根手指碰到屏幕，也不会误触滚轮切换。"),
                                      isOn: backend.disableLookScroll) { backend.setDisableLookScroll($0) }
-                speedRow("mouse-speed", "Mouse speed", backend.mouseSpeed, note: "A mouse or trackpad connected to this device.") {
+                speedRow("mouse-speed", zh("Mouse speed", "鼠标速度"), backend.mouseSpeed, note: zh("A mouse or trackpad connected to this device.", "连接到本设备的鼠标或触控板。")) {
                     backend.setMouseSpeed($0)
                 }
             }
-            BCDSettingsGroup(title: "Mouse", footer: UIDevice.current.userInterfaceIdiom == .phone
-                             ? "On an iPhone a mouse reaches apps only through AssistiveTouch: Settings › Accessibility › Touch › AssistiveTouch, then Devices."
-                             : "A captured pointer is hidden and every movement goes to the game. Ctrl+Alt+P captures or frees it at any time.") {
-                BCDSettingsInfoRow(title: "Mouse or trackpad", value: backend.mouseConnected ? "Connected" : "None",
+            BCDSettingsGroup(title: zh("Mouse", "鼠标"), footer: UIDevice.current.userInterfaceIdiom == .phone
+                             ? zh("On an iPhone a mouse reaches apps only through AssistiveTouch: Settings › Accessibility › Touch › AssistiveTouch, then Devices.",
+                                  "在 iPhone 上，鼠标只能通过辅助触控传给应用：设置 › 辅助功能 › 触控 › 辅助触控，再选“设备”。")
+                             : zh("A captured pointer is hidden and every movement goes to the game. Ctrl+Alt+P captures or frees it at any time.",
+                                  "被捕获的指针会隐藏，所有移动都交给游戏。随时可按 Ctrl+Alt+P 捕获或释放。")) {
+                BCDSettingsInfoRow(title: zh("Mouse or trackpad", "鼠标或触控板"), value: backend.mouseConnected ? zh("Connected", "已连接") : zh("None", "无"),
                                    valueColor: backend.mouseConnected ? BCDStyle.mint : BCDStyle.textSoft)
                 if backend.mouseNeedsAssistiveTouch {
-                    BCDSettingsActionRow(id: id("mouse-hint"), title: "Nothing arrives from the mouse yet",
-                                         note: "Turn AssistiveTouch on as described below. Choose this to hide this line.",
+                    BCDSettingsActionRow(id: id("mouse-hint"), title: zh("Nothing arrives from the mouse yet", "还没收到鼠标的输入"),
+                                         note: zh("Turn AssistiveTouch on as described below. Choose this to hide this line.",
+                                                  "按下面的说明开启辅助触控。点这一行可以隐藏这条提示。"),
                                          symbol: "xmark") { backend.dismissMouseHint() }
                 }
                 if backend.pointerLockAvailable {
-                    BCDSettingsToggleRow(id: id("pointer-lock"), title: "Capture the pointer",
-                                         note: backend.pointerLocked ? "Captured. Tap here or press Ctrl+Alt+P to free it."
+                    BCDSettingsToggleRow(id: id("pointer-lock"), title: zh("Capture the pointer", "捕获指针"),
+                                         note: backend.pointerLocked ? zh("Captured. Tap here or press Ctrl+Alt+P to free it.",
+                                                                      "已捕获。点这里或按 Ctrl+Alt+P 释放。")
                                              : backend.mouseConnected && !backend.pointerLockUsable
-                                             ? "This mouse comes through the system's pointer, which capturing would stop."
-                                             : "For mouse-look in games.",
+                                             ? zh("This mouse comes through the system's pointer, which capturing would stop.",
+                                                  "这个鼠标走的是系统指针，捕获后就收不到它的输入了。")
+                                             : zh("For mouse-look in games.", "用于游戏里的鼠标视角。"),
                                          isOn: backend.pointerLocked,
                                          enabled: backend.mouseConnected && backend.pointerLockUsable) { _ in backend.togglePointerLock() }
                 }
             }
-            BCDSettingsGroup(title: "Controllers") {
+            BCDSettingsGroup(title: zh("Controllers", "手柄")) {
                 BCDSettingsActionRow(id: id("controller-screen"), title: "Controllers",
                                      note: "The controllers connected, a test of every button, and the controller as keyboard and mouse.") {
                     model.showControllers()
                 }
-                BCDSettingsToggleRow(id: id("controllers"), title: "Controllers in games",
-                                     note: "A paired controller reaches games as an Xbox controller.",
+                BCDSettingsToggleRow(id: id("controllers"), title: zh("Controllers in games", "在游戏中启用手柄"),
+                                     note: zh("A paired controller reaches games as an Xbox controller.", "已配对的手柄会作为 Xbox 手柄进入游戏。"),
                                      isOn: backend.controllers) { backend.setControllers($0) }
-                BCDSettingsValueRow(id: id("controller-api"), title: "Player 1 as",
-                                    note: "Xbox (XInput) suits most games. HID makes player 1 a DualSense or a plain gamepad for games that read those.",
+                BCDSettingsValueRow(id: id("controller-api"), title: zh("Player 1 as", "玩家 1 的手柄"),
+                                    note: zh("Xbox (XInput) suits most games. HID makes player 1 a DualSense or a plain gamepad for games that read those.",
+                                             "Xbox (XInput) 适合大多数游戏。HID 让玩家 1 变成 DualSense 或普通手柄，适合读取这类手柄的游戏。"),
                                     choices: backend.controllerAPIChoices.map { Self.words($0, Self.apiWords) }, value: backend.controllerAPI,
                                     enabled: backend.controllers) { backend.setControllerAPI($0) }
-                BCDSettingsValueRow(id: id("controller-output"), title: "Rumble and lights",
-                                    note: "What a game may send back to the controller: rumble, a DualSense's triggers and light bar.",
+                BCDSettingsValueRow(id: id("controller-output"), title: zh("Rumble and lights", "震动与灯光"),
+                                    note: zh("What a game may send back to the controller: rumble, a DualSense's triggers and light bar.",
+                                             "游戏可以回传给手柄的效果：震动、DualSense 的扳机和灯条。"),
                                     choices: backend.controllerOutputChoices.map { Self.words($0, Self.outputWords) }, value: backend.controllerOutput,
                                     enabled: backend.controllers) { backend.setControllerOutput($0) }
-                BCDSettingsToggleRow(id: id("right-stick-mouse"), title: "Right stick moves the mouse",
-                                     note: "For games that do not read the controller.",
+                BCDSettingsToggleRow(id: id("right-stick-mouse"), title: zh("Right stick moves the mouse", "右摇杆控制鼠标"),
+                                     note: zh("For games that do not read the controller.", "给不读手柄的游戏用。"),
                                      isOn: backend.rightStickMouse) { backend.setRightStickMouse($0) }
-                BCDSettingsToggleRow(id: id("controller-keys"), title: "Keys from the controller, in every game",
-                                     note: "The controller presses keys and the mouse as well: A Space, B Esc, X E, Y R, the sticks WASD and the arrows, the triggers the mouse buttons. A game that reads the controller then gets each press twice, so keep it for games without controller support.",
+                BCDSettingsToggleRow(id: id("controller-keys"), title: zh("Keys from the controller, in every game", "在所有游戏里用控制器按键"),
+                                     note: zh("The controller presses keys and the mouse as well: A Space, B Esc, X E, Y R, the sticks WASD and the arrows, the triggers the mouse buttons. A game that reads the controller then gets each press twice, so keep it for games without controller support.",
+                                              "控制器同时按键盘键和鼠标键：A 空格、B Esc、X E、Y R，摇杆对应 WASD 和方向键，扳机对应鼠标按钮。会读手柄的游戏会收到两次按键，所以只给不支持手柄的游戏开着。"),
                                      isOn: backend.controllerKeys) { backend.setControllerKeys($0) }
             }
             if backend.restartNeeded { BCDSettingsNotice(text: bcdSettingsRestartNote) }
-            BCDSettingsGroup(title: "Keyboard and mouse mode",
-                             footer: "A game without controller support can take the controller as keyboard and mouse: choose it on the game's page, where each button can also be changed for that game. Out of the box the buttons do this.") {
+            BCDSettingsGroup(title: zh("Keyboard and mouse mode", "键盘和鼠标模式"),
+                             footer: zh("A game without controller support can take the controller as keyboard and mouse: choose it on the game's page, where each button can also be changed for that game. Out of the box the buttons do this.",
+                                       "没有手柄支持的游戏可以把控制器当作键盘和鼠标：在游戏页面里选，每个按键也能为该游戏单独改。默认情况下，按键就是这么用的。")) {
                 let template = backend.keyboardMouseTemplate
                 ForEach(0..<((template.count + 1) / 2), id: \.self) { line in
                     HStack(spacing: 0) {
@@ -716,11 +741,16 @@ struct BCDControlsSettings<Backend: BCDControlsBackend>: View {
     /// Settings' own words for the engine's controller choices, by value (the engine's label
     /// stays for a value Settings does not know).
     private static var apiWords: [String: String] {
-        ["": "Xbox controller (standard)", "xbox360": "Xbox 360, also as a device", "hid": "HID: DualSense or plain pad",
-         "dualsense": "Always a DualSense", "generic": "Always a plain gamepad"]
+        BCDLanguageStore.shared.effective == .simplifiedChinese
+            ? ["": "Xbox 手柄（标准）", "xbox360": "Xbox 360，也作为设备", "hid": "HID：DualSense 或普通手柄",
+               "dualsense": "始终是 DualSense", "generic": "始终是普通手柄"]
+            : ["": "Xbox controller (standard)", "xbox360": "Xbox 360, also as a device", "hid": "HID: DualSense or plain pad",
+               "dualsense": "Always a DualSense", "generic": "Always a plain gamepad"]
     }
     private static var outputWords: [String: String] {
-        ["": "All of it (standard)", "hid": "DualSense effects only", "xinput": "Rumble only", "0": "Nothing"]
+        BCDLanguageStore.shared.effective == .simplifiedChinese
+            ? ["": "全部效果（标准）", "hid": "仅 DualSense 效果", "xinput": "仅震动", "0": "无"]
+            : ["": "All of it (standard)", "hid": "DualSense effects only", "xinput": "Rumble only", "0": "Nothing"]
     }
     private static func words(_ choice: BCDSettingsChoice, _ table: [String: String]) -> BCDSettingsChoice {
         BCDSettingsChoice(value: choice.value, label: table[choice.value] ?? choice.label)
@@ -744,9 +774,12 @@ struct BCDControlsSettings<Backend: BCDControlsBackend>: View {
 
     private var pointerNote: String {
         switch backend.pointer {
-        case .absolute: return "Trackpad: drag to move the pointer, tap to click, hold then drag to drag, two fingers to scroll or right-click."
-        case .touch: return "Touch: the pointer jumps to your finger and a tap clicks there; hold, then move, to drag."
-        case .relative: return "Mouse-look: dragging turns the camera; click with on-screen buttons."
+        case .absolute: return zh("Trackpad: drag to move the pointer, tap to click, hold then drag to drag, two fingers to scroll or right-click.",
+                                  "触控板：拖动来移动指针，轻点即点击，按住再拖动是拖拽，双指滚动或右键。")
+        case .touch: return zh("Touch: the pointer jumps to your finger and a tap clicks there; hold, then move, to drag.",
+                               "触摸：指针跳到手指按下的地方，轻点就在那里点击；按住再移动可以拖拽。")
+        case .relative: return zh("Mouse-look: dragging turns the camera; click with on-screen buttons.",
+                                  "鼠标视角：拖动转动视角，点击请用屏幕上的按键。")
         }
     }
 

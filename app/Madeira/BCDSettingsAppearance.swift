@@ -11,6 +11,12 @@ struct BCDAppearanceSettings: View {
     private let themes = BCDThemeStore.shared
     @EnvironmentObject private var model: BCDSettingsModel
     @EnvironmentObject private var focus: BCDFocus
+    /// The language BCD draws its words in (Settings › Appearance › Language).
+    @ObservedObject private var store = BCDLanguageStore.shared
+    /// The words of a piece of text in the language in force.
+    private func words(_ english: String, _ simplified: String) -> String {
+        store.effective == .simplifiedChinese ? simplified : english
+    }
     private enum PickerTarget: String, Identifiable {
         case main = "Main color", rail = "Bar color"
         var id: Self { self }
@@ -38,6 +44,23 @@ struct BCDAppearanceSettings: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
+            // The language of the words BCD draws: one choice for the whole app. The words follow
+            // it at once, and the choice is kept, so it is still there after a restart.
+            BCDSettingsGroup(footer: words(
+                "BCD's words follow this choice, right away. It changes the app only: not the system's language, and not a game's.",
+                "BCD 的文字立即跟随此项。它只改应用本身：不改系统语言，也不改游戏的语言。")) {
+                BCDSettingsValueRow(id: id("language"), title: "Language / 语言",
+                                    note: words("The words BCD draws, in every section that has them.",
+                                                                 "BCD 绘制的文字，各个有文字的部分都跟随此处。"),
+                                    choices: [
+                                        BCDSettingsChoice(value: BCDLanguage.system.rawValue,
+                                                          label: words("Follow the system", "跟随系统")),
+                                        BCDSettingsChoice(value: BCDLanguage.english.rawValue, label: "English"),
+                                        BCDSettingsChoice(value: BCDLanguage.simplifiedChinese.rawValue,
+                                                          label: words("Simplified Chinese", "简体中文")),
+                                    ],
+                                    value: store.language.rawValue) { store.select(BCDLanguage(rawValue: $0) ?? .system) }
+            }
             BCDSettingsGroup {
                 BCDSettingsValueRow(id: id("design"), title: "Interface design",
                                     choices: [.init(value: "edition", label: "Arcade"), .init(value: "classic", label: "Classic (727)")],
